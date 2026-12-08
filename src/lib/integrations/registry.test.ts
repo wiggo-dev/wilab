@@ -5,6 +5,7 @@ import { listIntegrationAdapters } from './registry'
 
 const INTEGRATION_KINDS: IntegrationKind[] = [
   'http-health',
+  'json-glance',
   'home-assistant',
   'sonarr',
   'radarr',
@@ -22,6 +23,12 @@ const INTEGRATION_KINDS: IntegrationKind[] = [
   'plex',
   'frigate',
   'adguard-home',
+  'pihole',
+  'proxmox',
+  'qbittorrent',
+  'tautulli',
+  'paperless-ngx',
+  'truenas',
 ]
 
 describe('integration adapter registry', () => {

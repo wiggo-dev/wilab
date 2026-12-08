@@ -20,6 +20,7 @@ test.describe('wilab smoke', () => {
     await page.getByRole('button', { name: 'Edit' }).click()
     await page.getByRole('button', { name: 'Add service' }).click()
     await page.getByRole('button', { name: 'Plex' }).click()
+    await page.getByRole('button', { name: 'Enter manually' }).click()
 
     await expect(page.getByRole('heading', { name: 'Add Plex' })).toBeVisible()
     await page.getByRole('textbox', { name: 'URL', exact: true }).fill('http://plex.lab.lan:32400/web')
@@ -34,6 +35,7 @@ test.describe('wilab smoke', () => {
     await page.getByRole('button', { name: 'Edit' }).click()
     await page.getByRole('button', { name: 'Add service' }).click()
     await page.getByRole('button', { name: 'Plex' }).click()
+    await page.getByRole('button', { name: 'Enter manually' }).click()
 
     await expect(page.getByRole('heading', { name: 'Add Plex' })).toBeVisible()
     await page.keyboard.press('Escape')
@@ -141,7 +143,10 @@ test.describe('wilab smoke', () => {
     await expect(page.getByText('Home Assistant')).toHaveCount(0)
   })
 
-  test('submits header search to the active provider', async ({ page }) => {
+  test('submits header search to the active provider', async ({ context, page }) => {
+    await context.route('https://duckduckgo.com/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>ok</body></html>' }),
+    )
     await page.goto('/')
     await page.getByLabel('Search query').fill('homelab dashboard')
 
@@ -149,6 +154,35 @@ test.describe('wilab smoke', () => {
     await page.getByLabel('Search query').press('Enter')
     const searchPage = await popup
 
-    await expect(searchPage).toHaveURL(/duckduckgo\.com\/\?q=homelab\+dashboard/)
+    await expect(searchPage).toHaveURL(/duckduckgo\.com\/\?q=homelab(%20|\+)dashboard/)
+  })
+
+  test('renders mobile viewport without horizontal overflow or tile overlap', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/')
+
+    await expect(page.getByText('Home Assistant').first()).toBeVisible()
+
+    const normalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    )
+    expect(normalOverflow).toBe(true)
+
+    await page.getByRole('button', { name: 'Edit' }).click()
+    await expect(page.getByRole('button', { name: 'Host presets' })).toBeVisible()
+
+    const editOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    )
+    expect(editOverflow).toBe(true)
+
+    const tilesFit = await page.evaluate(() => {
+      const tiles = Array.from(document.querySelectorAll('[data-attention-tile]'))
+      return tiles.every((tile) => {
+        const rect = tile.getBoundingClientRect()
+        return rect.right <= window.innerWidth + 1 && tile.scrollWidth <= tile.clientWidth + 1
+      })
+    })
+    expect(tilesFit).toBe(true)
   })
 })

@@ -14,6 +14,7 @@ export type ApplyOptions = {
 export function useConfigSession(initialConfig: WilabConfig) {
   const [config, setConfig] = useState(initialConfig)
   const [editMode, setEditMode] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const configRef = useRef(config)
 
@@ -23,23 +24,38 @@ export function useConfigSession(initialConfig: WilabConfig) {
 
   const displayConfig = useMemo(() => resolveConfigForDisplay(config), [config])
 
-  const flushImmediate = useCallback(async (next: WilabConfig) => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
-      debounceRef.current = null
+  const save = useCallback(async (next: WilabConfig) => {
+    try {
+      await persistConfig(next)
+      setSaveError(null)
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save config')
     }
-    setConfig(next)
-    await persistConfig(next)
   }, [])
 
-  const flushDebounced = useCallback((next: WilabConfig) => {
-    setConfig(next)
-    if (debounceRef.current) clearTimeout(debounceRef.current)
-    debounceRef.current = setTimeout(() => {
-      debounceRef.current = null
-      void persistConfig(next)
-    }, CONFIG_FLUSH_DEBOUNCE_MS)
-  }, [])
+  const flushImmediate = useCallback(
+    async (next: WilabConfig) => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current)
+        debounceRef.current = null
+      }
+      setConfig(next)
+      await save(next)
+    },
+    [save],
+  )
+
+  const flushDebounced = useCallback(
+    (next: WilabConfig) => {
+      setConfig(next)
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      debounceRef.current = setTimeout(() => {
+        debounceRef.current = null
+        void save(next)
+      }, CONFIG_FLUSH_DEBOUNCE_MS)
+    },
+    [save],
+  )
 
   useEffect(
     () => () => {
@@ -60,11 +76,22 @@ export function useConfigSession(initialConfig: WilabConfig) {
     [flushDebounced, flushImmediate],
   )
 
+  const retrySave = useCallback(async () => {
+    await save(configRef.current)
+  }, [save])
+
+  const clearSaveError = useCallback(() => {
+    setSaveError(null)
+  }, [])
+
   return {
     config,
     displayConfig,
     editMode,
     setEditMode,
     apply,
+    saveError,
+    retrySave,
+    clearSaveError,
   }
 }

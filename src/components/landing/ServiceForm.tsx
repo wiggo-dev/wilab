@@ -7,12 +7,26 @@ import { parseTagsInput } from '@/lib/config/mutations'
 import {
   isApiKeyIntegration,
   isHttpHealthIntegration,
+  isJsonGlanceIntegration,
   isQnapIntegration,
   type ServiceIntegration,
 } from '@/lib/integrations/types'
 
-function canUseHttpHealth(integration: DisplayService['integration']): boolean {
-  return integration == null || isHttpHealthIntegration(integration)
+type CustomGlanceMode = 'none' | 'http-health' | 'json-glance'
+
+function canUseCustomGlance(integration: DisplayService['integration']): boolean {
+  return (
+    integration == null ||
+    isHttpHealthIntegration(integration) ||
+    isJsonGlanceIntegration(integration)
+  )
+}
+
+function initialCustomGlanceMode(integration: DisplayService['integration']): CustomGlanceMode {
+  if (!integration) return 'none'
+  if (isHttpHealthIntegration(integration)) return 'http-health'
+  if (isJsonGlanceIntegration(integration)) return 'json-glance'
+  return 'none'
 }
 
 export function ServiceForm({
@@ -40,27 +54,59 @@ export function ServiceForm({
       ? service.integration.apiKey
       : '',
   )
+  const [showSecret, setShowSecret] = useState(false)
   const [username, setUsername] = useState(
     service.integration && isQnapIntegration(service.integration) ? service.integration.username : '',
   )
   const [password, setPassword] = useState(
     service.integration && isQnapIntegration(service.integration) ? service.integration.password : '',
   )
-  const [httpHealthEnabled, setHttpHealthEnabled] = useState(
-    service.integration != null && isHttpHealthIntegration(service.integration),
+  const [customGlanceMode, setCustomGlanceMode] = useState<CustomGlanceMode>(() =>
+    initialCustomGlanceMode(service.integration),
   )
   const [healthPath, setHealthPath] = useState(
     service.integration && isHttpHealthIntegration(service.integration)
       ? service.integration.path
       : '',
   )
+  const [jsonEndpointPath, setJsonEndpointPath] = useState(
+    service.integration && isJsonGlanceIntegration(service.integration)
+      ? service.integration.path
+      : '',
+  )
+  const [jsonFieldPath, setJsonFieldPath] = useState(
+    service.integration && isJsonGlanceIntegration(service.integration)
+      ? service.integration.jsonPath
+      : '',
+  )
+  const [jsonLabel, setJsonLabel] = useState(
+    service.integration && isJsonGlanceIntegration(service.integration)
+      ? (service.integration.label ?? '')
+      : '',
+  )
+  const [jsonAuthHeader, setJsonAuthHeader] = useState(
+    service.integration && isJsonGlanceIntegration(service.integration)
+      ? (service.integration.authHeader ?? '')
+      : '',
+  )
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
 
   function buildIntegration(): ServiceIntegration | null {
-    if (canUseHttpHealth(service.integration)) {
-      if (!httpHealthEnabled) return null
-      return { kind: 'http-health', path: healthPath.trim() }
+    if (canUseCustomGlance(service.integration)) {
+      if (customGlanceMode === 'http-health') {
+        return { kind: 'http-health', path: healthPath.trim() }
+      }
+      if (customGlanceMode === 'json-glance') {
+        return {
+          kind: 'json-glance',
+          path: jsonEndpointPath.trim(),
+          jsonPath: jsonFieldPath.trim(),
+          ...(jsonLabel.trim() ? { label: jsonLabel.trim() } : {}),
+          ...(jsonAuthHeader.trim() ? { authHeader: jsonAuthHeader.trim() } : {}),
+        }
+      }
+      return null
     }
     if (!service.integration) return null
     if (isQnapIntegration(service.integration)) {
@@ -108,17 +154,20 @@ export function ServiceForm({
     }
   }
 
-  const showHttpHealth = canUseHttpHealth(service.integration)
+  const showCustomGlance = canUseCustomGlance(service.integration)
+  const usesSlzbWebLogin = service.integration?.kind === 'slzb-os'
   const hasTestableIntegration =
-    (showHttpHealth && httpHealthEnabled) ||
-    (service.integration != null && !showHttpHealth)
+    (showCustomGlance && customGlanceMode !== 'none') ||
+    (service.integration != null && !showCustomGlance)
+
+  const inputClass = 'mt-1 w-full rounded-lg bg-white/10 px-3 py-2 text-base sm:text-sm'
 
   return (
     <form className="flex flex-col gap-3" onSubmit={onSubmit}>
       <label className="text-sm">
         Name
         <input
-          className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+          className={inputClass}
           value={name}
           onChange={(event) => setName(event.target.value)}
           required
@@ -127,7 +176,7 @@ export function ServiceForm({
       <label className="text-sm">
         URL
         <input
-          className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+          className={inputClass}
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           required
@@ -155,7 +204,7 @@ export function ServiceForm({
       <label className="text-sm">
         Open URL (optional)
         <input
-          className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+          className={inputClass}
           value={openUrl}
           onChange={(event) => setOpenUrl(event.target.value)}
           placeholder="Leave blank to open the service URL"
@@ -168,7 +217,7 @@ export function ServiceForm({
       <label className="text-sm">
         Logo URL
         <input
-          className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+          className={inputClass}
           value={logo}
           onChange={(event) => setLogo(event.target.value)}
           placeholder="Leave blank to use catalog logo"
@@ -177,30 +226,43 @@ export function ServiceForm({
       <label className="text-sm">
         Tags (comma-separated)
         <input
-          className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+          className={inputClass}
           value={tags}
           onChange={(event) => setTags(event.target.value)}
         />
       </label>
-      {showHttpHealth && (
-        <>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={httpHealthEnabled}
-              onChange={(event) => {
-                setHttpHealthEnabled(event.target.checked)
-                setTestResult(null)
-              }}
-            />
-            HTTP health check
-          </label>
-          {httpHealthEnabled && (
+      {showCustomGlance && (
+        <div className="flex flex-col gap-2.5 rounded-xl bg-white/5 p-3">
+          <div className="flex flex-wrap gap-3 text-sm">
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={customGlanceMode === 'http-health'}
+                onChange={(event) => {
+                  setCustomGlanceMode(event.target.checked ? 'http-health' : 'none')
+                  setTestResult(null)
+                }}
+              />
+              HTTP health check
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={customGlanceMode === 'json-glance'}
+                onChange={(event) => {
+                  setCustomGlanceMode(event.target.checked ? 'json-glance' : 'none')
+                  setTestResult(null)
+                }}
+              />
+              JSON endpoint glance
+            </label>
+          </div>
+          {customGlanceMode === 'http-health' && (
             <>
               <label className="text-sm">
                 Health path (optional)
                 <input
-                  className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+                  className={inputClass}
                   value={healthPath}
                   onChange={(event) => setHealthPath(event.target.value)}
                   placeholder="Leave blank to use the service URL"
@@ -212,14 +274,56 @@ export function ServiceForm({
               </p>
             </>
           )}
-        </>
+          {customGlanceMode === 'json-glance' && (
+            <>
+              <label className="text-sm">
+                JSON endpoint path
+                <input
+                  className={inputClass}
+                  value={jsonEndpointPath}
+                  onChange={(event) => setJsonEndpointPath(event.target.value)}
+                  placeholder="/api/status"
+                />
+              </label>
+              <label className="text-sm">
+                JSON field path
+                <input
+                  className={inputClass}
+                  value={jsonFieldPath}
+                  onChange={(event) => setJsonFieldPath(event.target.value)}
+                  placeholder="data.activeUsers"
+                  required
+                />
+              </label>
+              <label className="text-sm">
+                Label template (optional)
+                <input
+                  className={inputClass}
+                  value={jsonLabel}
+                  onChange={(event) => setJsonLabel(event.target.value)}
+                  placeholder="{value} online (or suffix like online)"
+                />
+              </label>
+              <label className="text-sm">
+                Auth header (optional)
+                <input
+                  type={showSecret ? 'text' : 'password'}
+                  className={inputClass}
+                  value={jsonAuthHeader}
+                  onChange={(event) => setJsonAuthHeader(event.target.value)}
+                  placeholder="Bearer token or X-Api-Key: secret"
+                />
+              </label>
+            </>
+          )}
+        </div>
       )}
       {service.integration && isQnapIntegration(service.integration) && (
         <>
           <label className="text-sm">
             QNAP username
             <input
-              className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+              className={inputClass}
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               autoComplete="username"
@@ -229,7 +333,7 @@ export function ServiceForm({
             QNAP password
             <input
               type="password"
-              className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+              className={inputClass}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete="current-password"
@@ -243,13 +347,29 @@ export function ServiceForm({
       )}
       {service.integration && isApiKeyIntegration(service.integration) && (
         <label className="text-sm">
-          {service.integration.kind} API key
+          <div className="flex items-center justify-between gap-2">
+            <span>{usesSlzbWebLogin ? 'SLZB-OS web login' : `${service.integration.kind} API key`}</span>
+            <button
+              type="button"
+              className="text-xs text-sky-300 hover:text-sky-200"
+              onClick={() => setShowSecret((current) => !current)}
+            >
+              {showSecret ? 'Hide' : 'Show'}
+            </button>
+          </div>
           <input
-            className="mt-1 w-full rounded-lg bg-white/10 px-3 py-2"
+            type={showSecret ? 'text' : 'password'}
+            className={inputClass}
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
-            placeholder="API key"
+            placeholder={usesSlzbWebLogin ? 'username:password' : 'API key'}
+            autoComplete="off"
           />
+          {usesSlzbWebLogin && (
+            <span className="mt-1 block text-xs text-white/50">
+              Use the device’s web login. Leave blank if web server authentication is disabled.
+            </span>
+          )}
         </label>
       )}
       {hasTestableIntegration && (

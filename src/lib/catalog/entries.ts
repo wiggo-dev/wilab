@@ -141,6 +141,48 @@ const entries: CatalogEntry[] = [
     logo: '',
     integration: 'adguard-home',
   },
+  {
+    id: 'pihole',
+    name: 'Pi-hole',
+    defaultUrl: 'http://{host}/admin',
+    logo: '',
+    integration: 'pihole',
+  },
+  {
+    id: 'proxmox',
+    name: 'Proxmox VE',
+    defaultUrl: 'https://{host}:8006',
+    logo: '',
+    integration: 'proxmox',
+  },
+  {
+    id: 'qbittorrent',
+    name: 'qBittorrent',
+    defaultUrl: 'http://{host}:8080',
+    logo: '',
+    integration: 'qbittorrent',
+  },
+  {
+    id: 'tautulli',
+    name: 'Tautulli',
+    defaultUrl: 'http://{host}:8181',
+    logo: '',
+    integration: 'tautulli',
+  },
+  {
+    id: 'paperless-ngx',
+    name: 'Paperless-ngx',
+    defaultUrl: 'http://{host}:8000',
+    logo: '',
+    integration: 'paperless-ngx',
+  },
+  {
+    id: 'truenas',
+    name: 'TrueNAS',
+    defaultUrl: 'https://{host}',
+    logo: '',
+    integration: 'truenas',
+  },
 ]
 
 export const CATALOG_ENTRIES: CatalogEntry[] = entries

@@ -14,9 +14,7 @@ export function HostPresetsDialog({
   onUpdate: (index: number, host: string) => void | Promise<void>
   onRemove: (index: number) => void | Promise<void>
 }) {
-  const [drafts, setDrafts] = useState<Record<number, string>>(() =>
-    Object.fromEntries(presets.map((host, index) => [index, host])),
-  )
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [newHost, setNewHost] = useState('')
 
   function submitNewHost() {
@@ -37,27 +35,38 @@ export function HostPresetsDialog({
         <p className="text-sm text-slate-400">No host presets yet.</p>
       ) : (
         presets.map((host, index) => {
-          const draft = drafts[index] ?? host
+          const rowKey = `${index}-${host}`
+          const draft = drafts[rowKey] ?? host
           return (
-            <div key={`${index}-${host}`} className="flex items-center gap-2">
+            <div key={rowKey} className="flex items-center gap-2">
               <input
-                className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm"
+                className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-base sm:text-sm"
                 value={draft}
                 onChange={(event) =>
-                  setDrafts((current) => ({ ...current, [index]: event.target.value }))
+                  setDrafts((current) => ({ ...current, [rowKey]: event.target.value }))
                 }
               />
               <button
                 type="button"
                 className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs hover:bg-white/20"
-                onClick={() => void onUpdate(index, draft)}
+                onClick={() => {
+                  setDrafts((current) => {
+                    const next = { ...current }
+                    delete next[rowKey]
+                    return next
+                  })
+                  void onUpdate(index, draft)
+                }}
               >
                 Save
               </button>
               <button
                 type="button"
                 className="shrink-0 rounded-lg px-3 py-1.5 text-xs text-rose-300 hover:bg-white/10"
-                onClick={() => void onRemove(index)}
+                onClick={() => {
+                  setDrafts({})
+                  void onRemove(index)
+                }}
               >
                 Delete
               </button>
@@ -76,7 +85,7 @@ export function HostPresetsDialog({
           }}
         >
           <input
-            className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-base sm:text-sm"
             placeholder="nas.local or 192.168.1.10"
             value={newHost}
             onChange={(event) => setNewHost(event.target.value)}

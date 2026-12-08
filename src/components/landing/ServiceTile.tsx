@@ -22,6 +22,8 @@ const ATTENTION_TILE: Record<GlanceAttention, string> = {
   error: 'bg-rose-400/5 ring-rose-400/45',
 }
 
+const MAX_TILE_TAGS = 2
+
 export function ServiceLogo({
   service,
   className,
@@ -32,29 +34,37 @@ export function ServiceLogo({
   if (!service.logo) {
     return (
       <div
-        className={`flex items-center justify-center rounded-xl bg-white/15 text-lg font-semibold ${className}`}
+        className={`flex shrink-0 items-center justify-center rounded-xl bg-white/15 text-base font-semibold sm:text-lg ${className}`}
       >
         {service.name.slice(0, 1)}
       </div>
     )
   }
 
-  return <img src={service.logo} alt="" className={`object-contain ${className}`} />
+  return <img src={service.logo} alt="" className={`shrink-0 object-contain ${className}`} />
 }
 
 export function ServiceTile({
   service,
+  href,
+  openInSameTab,
   compact,
+  dense,
   zone,
   activeTags,
   editMode,
   pinned,
   isDragging,
   isDropTarget,
+  canMoveLeft,
+  canMoveRight,
   onTagClick,
+  onGlanceClick,
   onEdit,
   onTogglePin,
   onDelete,
+  onMoveLeft,
+  onMoveRight,
   onDragBegin,
   onDragHover,
   onDragEnd,
@@ -62,17 +72,25 @@ export function ServiceTile({
   glance,
 }: {
   service: DisplayService
+  href?: string
+  openInSameTab?: boolean
   compact?: boolean
+  dense?: boolean
   zone: 'grid' | 'pinned'
   activeTags: readonly string[]
   editMode?: boolean
   pinned?: boolean
   isDragging?: boolean
   isDropTarget?: boolean
+  canMoveLeft?: boolean
+  canMoveRight?: boolean
   onTagClick: (tag: string) => void
+  onGlanceClick?: () => void
   onEdit?: () => void
   onTogglePin?: () => void
   onDelete?: () => void
+  onMoveLeft?: () => void
+  onMoveRight?: () => void
   onDragBegin?: (zone: 'grid' | 'pinned', id: string) => void
   onDragHover?: (zone: 'grid' | 'pinned', id: string) => void
   onDragEnd?: () => void
@@ -100,28 +118,32 @@ export function ServiceTile({
   const zoneRing = zone === 'pinned' && attention === 'ok' ? 'ring-sky-400/40' : 'ring-white/10'
   const attentionTile = ATTENTION_TILE[attention]
   const tileRing = attention === 'ok' ? zoneRing : ''
+  const targetUrl = href ?? serviceHref(service)
 
-  const tileContent = (
-    <>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-1">
-        <ServiceLogo service={service} className={compact ? 'h-7 w-7' : 'h-10 w-10'} />
-        <div className={`truncate ${compact ? 'mt-1 text-[11px]' : 'mt-1.5 text-xs'}`}>{service.name}</div>
+  const visibleTags = service.tags.slice(0, MAX_TILE_TAGS)
+  const hiddenTagCount = Math.max(0, service.tags.length - visibleTags.length)
+
+  const logoSize = compact || dense ? 'h-7 w-7' : 'h-8 w-8 sm:h-10 sm:w-10'
+  const tileSize = compact
+    ? 'min-h-[7.25rem] w-28 shrink-0 sm:w-32'
+    : dense
+      ? 'min-h-[6.75rem] w-full'
+      : 'min-h-[7.75rem] w-full sm:aspect-square'
+
+  const tileBody = (
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col items-center justify-center px-1 pt-2">
+      <ServiceLogo service={service} className={logoSize} />
+      <div
+        title={service.name}
+        className={`w-full truncate text-center ${compact || dense ? 'mt-1 text-[11px]' : 'mt-1.5 text-xs'}`}
+      >
+        {service.name}
       </div>
-      <div className="flex h-5 w-full shrink-0 items-center justify-center pb-1">
-        {glance ? (
-          <div
-            data-attention={attention}
-            className={`max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] leading-none ${ATTENTION_BADGE[attention]} ${glance.status === 'stale' ? 'opacity-50' : ''}`}
-          >
-            {glance.text}
-          </div>
-        ) : null}
-      </div>
-    </>
+    </div>
   )
 
   const interactiveClassName =
-    'flex min-h-0 w-full flex-1 flex-col items-center text-inherit no-underline'
+    'flex min-h-0 w-full min-w-0 flex-1 flex-col items-center rounded-xl text-inherit no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400'
 
   return (
     <div
@@ -131,12 +153,18 @@ export function ServiceTile({
       onDragOver={onDragOver}
       onDragEnd={() => onDragEnd?.()}
       onDrop={onDrop}
-      className={`group relative flex flex-col items-center rounded-2xl bg-white/8 p-2 ring-1 transition-[transform,box-shadow,opacity] duration-150 ${compact ? 'h-32 w-28' : 'aspect-square'} ${tileRing} ${attentionTile} ${editMode ? 'cursor-grab active:cursor-grabbing' : ''} ${isDragging ? 'opacity-0' : ''} ${isDropTarget ? 'ring-2 ring-amber-300/80 shadow-[0_0_0_4px_rgba(251,191,36,0.15)]' : ''}`}
+      className={`group relative flex min-w-0 flex-col items-center overflow-hidden rounded-2xl bg-white/8 p-2 ring-1 transition-[transform,box-shadow,opacity,background-color] duration-150 ${!editMode ? 'hover:bg-white/12' : ''} ${tileSize} ${tileRing} ${attentionTile} ${editMode ? 'cursor-grab active:cursor-grabbing' : ''} ${isDragging ? 'opacity-0' : ''} ${isDropTarget ? 'ring-2 ring-amber-300/80 shadow-[0_0_0_4px_rgba(251,191,36,0.15)]' : ''}`}
     >
       {onTogglePin && (
         <button
           type="button"
-          className={`absolute top-2 left-2 z-10 text-sm ${pinned ? 'text-amber-300' : 'hidden text-slate-400 group-hover:block'}`}
+          className={`absolute top-1.5 left-1.5 z-10 rounded-md p-1 text-sm leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+            pinned
+              ? 'text-amber-300'
+              : editMode
+                ? 'text-slate-400 hover:text-amber-200'
+                : 'hidden text-slate-400 group-hover:block focus-visible:block'
+          }`}
           onClick={(event) => {
             event.preventDefault()
             event.stopPropagation()
@@ -150,7 +178,7 @@ export function ServiceTile({
       {editMode && onDelete && (
         <button
           type="button"
-          className="absolute top-2 right-2 z-10 rounded-md bg-black/40 p-1 text-rose-300 hover:bg-rose-500/20 hover:text-rose-200"
+          className="absolute top-1.5 right-1.5 z-10 rounded-md bg-black/40 p-1 text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
           onClick={(event) => {
             event.preventDefault()
             event.stopPropagation()
@@ -177,25 +205,52 @@ export function ServiceTile({
           onClick={onEdit}
           aria-label={`Edit ${service.name}`}
         >
-          {tileContent}
+          {tileBody}
         </button>
       ) : (
         <a
-          href={serviceHref(service)}
-          target="_blank"
-          rel="noopener noreferrer"
+          href={targetUrl}
+          target={openInSameTab ? undefined : '_blank'}
+          rel={openInSameTab ? undefined : 'noopener noreferrer'}
           className={interactiveClassName}
         >
-          {tileContent}
+          {tileBody}
         </a>
       )}
-      {service.tags.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-0.5 pt-1">
-          {service.tags.map((tag) => (
+      <div className="flex h-5 w-full min-w-0 shrink-0 items-center justify-center pb-0.5">
+        {glance ? (
+          onGlanceClick && !editMode ? (
+            <button
+              type="button"
+              data-attention={attention}
+              title={glance.text}
+              onClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                onGlanceClick()
+              }}
+              className={`max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] leading-none transition-opacity hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${ATTENTION_BADGE[attention]} ${glance.status === 'stale' ? 'opacity-50' : ''}`}
+            >
+              {glance.text}
+            </button>
+          ) : (
+            <div
+              data-attention={attention}
+              title={glance.text}
+              className={`max-w-full truncate rounded-full px-1.5 py-0.5 text-[10px] leading-none ${ATTENTION_BADGE[attention]} ${glance.status === 'stale' ? 'opacity-50' : ''}`}
+            >
+              {glance.text}
+            </div>
+          )
+        ) : null}
+      </div>
+      {service.tags.length > 0 && !editMode && (
+        <div className="flex max-w-full flex-wrap justify-center gap-0.5 pt-0.5">
+          {visibleTags.map((tag) => (
             <button
               key={tag}
               type="button"
-              className={`rounded-full px-1.5 py-px text-[9px] ${tagClass(tag, activeTags.includes(tag))}`}
+              className={`max-w-full truncate rounded-full px-1.5 py-px text-[9px] ${tagClass(tag, activeTags.includes(tag))}`}
               onClick={(event) => {
                 event.preventDefault()
                 event.stopPropagation()
@@ -205,6 +260,44 @@ export function ServiceTile({
               {tag}
             </button>
           ))}
+          {hiddenTagCount > 0 && (
+            <span
+              title={service.tags.slice(MAX_TILE_TAGS).join(', ')}
+              className="rounded-full bg-white/10 px-1.5 py-px text-[9px] text-slate-300"
+            >
+              +{hiddenTagCount}
+            </span>
+          )}
+        </div>
+      )}
+      {editMode && (onMoveLeft || onMoveRight) && (
+        <div className="mt-1 flex w-full items-center justify-center gap-1">
+          <button
+            type="button"
+            disabled={!canMoveLeft}
+            aria-label={`Move ${service.name} earlier`}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              onMoveLeft?.()
+            }}
+            className="rounded-md bg-white/10 px-2 py-0.5 text-xs text-slate-200 hover:bg-white/20 disabled:opacity-30"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            disabled={!canMoveRight}
+            aria-label={`Move ${service.name} later`}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              onMoveRight?.()
+            }}
+            className="rounded-md bg-white/10 px-2 py-0.5 text-xs text-slate-200 hover:bg-white/20 disabled:opacity-30"
+          >
+            ›
+          </button>
         </div>
       )}
     </div>

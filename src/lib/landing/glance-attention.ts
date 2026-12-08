@@ -3,7 +3,7 @@ import type { GlanceResult } from '@/lib/integrations/types'
 export type GlanceAttention = 'ok' | 'warn' | 'error'
 
 const RATIO =
-  /^(\d+)\s*\/\s*(\d+)\s+(up|cameras|running|indexers)\b/i
+  /^(\d+)\s*\/\s*(\d+)\s+(up|cameras|running|indexers|pools)\b/i
 const OF_ONLINE = /^(\d+)\s+of\s+(\d+)\s+online\b/i
 
 function partialRatio(numerator: number, denominator: number): boolean {

@@ -3,6 +3,8 @@ export type GlanceStatus = 'healthy' | 'stale' | 'unavailable'
 export type GlanceResult = {
   status: GlanceStatus
   text: string
+  checkedAt?: number
+  latencyMs?: number
 }
 
 export type ApiKeyIntegration = {
@@ -21,7 +23,19 @@ export type HttpHealthIntegration = {
   path: string
 }
 
-export type ServiceIntegration = ApiKeyIntegration | QnapIntegration | HttpHealthIntegration
+export type JsonGlanceIntegration = {
+  kind: 'json-glance'
+  path: string
+  jsonPath: string
+  label?: string
+  authHeader?: string
+}
+
+export type ServiceIntegration =
+  | ApiKeyIntegration
+  | QnapIntegration
+  | HttpHealthIntegration
+  | JsonGlanceIntegration
 
 export function isQnapIntegration(integration: ServiceIntegration): integration is QnapIntegration {
   return integration.kind === 'qnap'
@@ -33,10 +47,29 @@ export function isHttpHealthIntegration(
   return integration.kind === 'http-health'
 }
 
+export function isJsonGlanceIntegration(
+  integration: ServiceIntegration,
+): integration is JsonGlanceIntegration {
+  return integration.kind === 'json-glance'
+}
+
 export function isApiKeyIntegration(
   integration: ServiceIntegration,
 ): integration is ApiKeyIntegration {
-  return !isQnapIntegration(integration) && !isHttpHealthIntegration(integration)
+  return (
+    !isQnapIntegration(integration) &&
+    !isHttpHealthIntegration(integration) &&
+    !isJsonGlanceIntegration(integration)
+  )
+}
+
+export function createDefaultIntegration(kind: string): ServiceIntegration {
+  if (kind === 'qnap') return { kind: 'qnap', username: '', password: '' }
+  if (kind === 'http-health') return { kind: 'http-health', path: '' }
+  if (kind === 'json-glance') {
+    return { kind: 'json-glance', path: '', jsonPath: '', label: '', authHeader: '' }
+  }
+  return { kind, apiKey: '' }
 }
 
 export type LiveResponse = {

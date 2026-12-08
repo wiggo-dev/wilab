@@ -81,11 +81,11 @@ describe('/api/live', () => {
       }),
     )
 
-    const response = await GET()
+    const response = await GET(new Request('http://localhost/api/live'))
     const body = await response.json()
 
     expect(response.status).toBe(200)
-    expect(body.services.good).toEqual({ status: 'healthy', text: '2/2 up' })
-    expect(body.services.bad).toEqual({ status: 'unavailable', text: 'Unavailable' })
+    expect(body.services.good).toMatchObject({ status: 'healthy', text: '2/2 up' })
+    expect(body.services.bad).toMatchObject({ status: 'unavailable', text: 'Unavailable' })
   })
 })

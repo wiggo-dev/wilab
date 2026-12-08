@@ -6,10 +6,17 @@ import { parseTagsInput } from '@/lib/config/mutations'
 export function CustomServiceForm({
   onSave,
 }: {
-  onSave: (input: { name: string; url: string; logo: string; tags: string[] }) => void | Promise<void>
+  onSave: (input: {
+    name: string
+    url: string
+    openUrl?: string | null
+    logo: string
+    tags: string[]
+  }) => void | Promise<void>
 }) {
   const [name, setName] = useState('')
   const [url, setUrl] = useState('http://')
+  const [openUrl, setOpenUrl] = useState('')
   const [logo, setLogo] = useState('')
   const [tags, setTags] = useState('')
   const [fetchingFavicon, setFetchingFavicon] = useState(false)
@@ -49,31 +56,40 @@ export function CustomServiceForm({
     await onSave({
       name,
       url,
+      openUrl: openUrl.trim() || null,
       logo,
       tags: parseTagsInput(tags),
     })
   }
 
+  const inputClass = 'rounded-lg bg-white/10 px-3 py-2 text-base sm:text-sm'
+
   return (
     <form className="flex flex-col gap-3" onSubmit={onSubmit}>
       <input
-        className="rounded-lg bg-white/10 px-3 py-2"
+        className={inputClass}
         placeholder="Name"
         value={name}
         onChange={(event) => setName(event.target.value)}
         required
       />
       <input
-        className="rounded-lg bg-white/10 px-3 py-2"
+        className={inputClass}
         placeholder="URL"
         value={url}
         onChange={(event) => setUrl(event.target.value)}
         onBlur={() => void tryFetchFavicon()}
         required
       />
+      <input
+        className={inputClass}
+        placeholder="Open URL (optional)"
+        value={openUrl}
+        onChange={(event) => setOpenUrl(event.target.value)}
+      />
       <div className="flex flex-col gap-2">
         <input
-          className="rounded-lg bg-white/10 px-3 py-2"
+          className={inputClass}
           placeholder="Logo URL (optional)"
           value={logo}
           onChange={(event) => {
@@ -98,12 +114,12 @@ export function CustomServiceForm({
         </div>
       </div>
       <input
-        className="rounded-lg bg-white/10 px-3 py-2"
+        className={inputClass}
         placeholder="Tags"
         value={tags}
         onChange={(event) => setTags(event.target.value)}
       />
-      <button type="submit" className="rounded-lg bg-sky-400 py-2 text-black">
+      <button type="submit" className="rounded-lg bg-sky-400 py-2 text-sm font-medium text-black">
         Add
       </button>
     </form>

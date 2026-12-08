@@ -48,10 +48,11 @@ export class GlanceEngine {
     this.timeoutMs = options.timeoutMs ?? UPSTREAM_TIMEOUT_MS
   }
 
-  async get(config: WilabConfig): Promise<LiveResponse> {
+  async get(config: WilabConfig, options?: { force?: boolean }): Promise<LiveResponse> {
     const now = this.now()
     const fingerprint = liveFingerprint(config)
     if (
+      !options?.force &&
       this.cachedLive &&
       this.cachedLive.fingerprint === fingerprint &&
       now - this.cachedLive.fetchedAt < this.coalesceMs
@@ -69,8 +70,10 @@ export class GlanceEngine {
     const integrated = config.services.filter((service) => isSupportedIntegration(service.integration))
     const results = await Promise.all(
       integrated.map(async (service) => {
+        const started = this.now()
         const text = await this.fetchServiceGlance(service)
-        return [service.id, this.classify(service.id, text, now)] as const
+        const latencyMs = Math.max(0, this.now() - started)
+        return [service.id, this.classify(service.id, text, now, latencyMs)] as const
       }),
     )
 
@@ -92,18 +95,23 @@ export class GlanceEngine {
     }
   }
 
-  private classify(serviceId: string, text: string | null, now: number): GlanceResult {
+  private classify(
+    serviceId: string,
+    text: string | null,
+    now: number,
+    latencyMs?: number,
+  ): GlanceResult {
     if (text) {
       this.lastGoodByService.set(serviceId, { text, fetchedAt: now })
-      return { status: 'healthy', text }
+      return { status: 'healthy', text, checkedAt: now, latencyMs }
     }
 
     const previous = this.lastGoodByService.get(serviceId)
     if (previous) {
-      return { status: 'stale', text: previous.text }
+      return { status: 'stale', text: previous.text, checkedAt: previous.fetchedAt }
     }
 
-    return { status: 'unavailable', text: 'Unavailable' }
+    return { status: 'unavailable', text: 'Unavailable', checkedAt: now }
   }
 
   private applyStaleAging(response: LiveResponse, now: number): LiveResponse {

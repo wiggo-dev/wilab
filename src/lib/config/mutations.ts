@@ -1,5 +1,5 @@
 import type { CatalogEntry } from '@/lib/catalog/types'
-import { createIntegration } from '@/lib/integrations/registry'
+import { createDefaultIntegration } from '@/lib/integrations/types'
 import type { SearchProvider, Service, WilabConfig } from './types'
 
 export function moveId(order: string[], id: string, beforeId: string | null): string[] {
@@ -12,6 +12,17 @@ export function moveId(order: string[], id: string, beforeId: string | null): st
   return next
 }
 
+export function stepId(order: string[], id: string, delta: -1 | 1): string[] {
+  const index = order.indexOf(id)
+  if (index < 0) return order
+  const target = index + delta
+  if (target < 0 || target >= order.length) return order
+  const next = [...order]
+  const [item] = next.splice(index, 1)
+  next.splice(target, 0, item)
+  return next
+}
+
 export function createServiceFromCatalog(entry: CatalogEntry, id: string): Service {
   return {
     id,
@@ -21,7 +32,7 @@ export function createServiceFromCatalog(entry: CatalogEntry, id: string): Servi
     openUrl: null,
     logo: entry.logo,
     tags: [],
-    integration: entry.integration ? createIntegration(entry.integration) : null,
+    integration: entry.integration ? createDefaultIntegration(entry.integration) : null,
   }
 }
 
@@ -29,15 +40,17 @@ export function createCustomService(input: {
   id: string
   name: string
   url: string
+  openUrl?: string | null
   logo: string
   tags: string[]
 }): Service {
+  const openUrl = input.openUrl?.trim() || null
   return {
     id: input.id,
     catalogId: null,
     name: input.name,
     url: input.url,
-    openUrl: null,
+    openUrl,
     logo: input.logo,
     tags: input.tags,
     integration: null,
@@ -71,9 +84,14 @@ export function updateService(
 ): WilabConfig {
   return {
     ...config,
-    services: config.services.map((service) =>
-      service.id === id ? { ...service, ...patch } : service,
-    ),
+    services: config.services.map((service) => {
+      if (service.id !== id) return service
+      const next: Service = { ...service, ...patch }
+      if ('openUrl' in patch) {
+        next.openUrl = patch.openUrl?.trim() || null
+      }
+      return next
+    }),
   }
 }
 
@@ -118,6 +136,20 @@ export function reorderPinned(
   }
 }
 
+export function stepGrid(config: WilabConfig, id: string, delta: -1 | 1): WilabConfig {
+  return {
+    ...config,
+    gridOrder: stepId(config.gridOrder, id, delta),
+  }
+}
+
+export function stepPinned(config: WilabConfig, id: string, delta: -1 | 1): WilabConfig {
+  return {
+    ...config,
+    pinnedOrder: stepId(config.pinnedOrder, id, delta),
+  }
+}
+
 export function updateSearchProvider(
   config: WilabConfig,
   id: string,
@@ -143,6 +175,21 @@ export function setActiveSearchProvider(config: WilabConfig, id: string): WilabC
   return {
     ...config,
     activeSearchProviderId: id,
+  }
+}
+
+export function removeSearchProvider(config: WilabConfig, id: string): WilabConfig {
+  if (config.searchProviders.length <= 1) return config
+  const remaining = config.searchProviders.filter((provider) => provider.id !== id)
+  if (remaining.length === config.searchProviders.length) return config
+  const activeSearchProviderId =
+    config.activeSearchProviderId === id
+      ? (remaining[0]?.id ?? config.activeSearchProviderId)
+      : config.activeSearchProviderId
+  return {
+    ...config,
+    searchProviders: remaining,
+    activeSearchProviderId,
   }
 }
 

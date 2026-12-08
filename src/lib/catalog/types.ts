@@ -19,12 +19,19 @@ export const CATALOG_ENTRY_IDS = [
   'actual-budget',
   'frigate',
   'adguard-home',
+  'pihole',
+  'proxmox',
+  'qbittorrent',
+  'tautulli',
+  'paperless-ngx',
+  'truenas',
 ] as const
 
 export type CatalogEntryId = (typeof CATALOG_ENTRY_IDS)[number]
 
 export type IntegrationKind =
   | 'http-health'
+  | 'json-glance'
   | 'home-assistant'
   | 'sonarr'
   | 'radarr'
@@ -42,6 +49,12 @@ export type IntegrationKind =
   | 'plex'
   | 'frigate'
   | 'adguard-home'
+  | 'pihole'
+  | 'proxmox'
+  | 'qbittorrent'
+  | 'tautulli'
+  | 'paperless-ngx'
+  | 'truenas'
 
 export type CatalogEntry = {
   id: CatalogEntryId

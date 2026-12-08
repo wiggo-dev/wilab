@@ -349,4 +349,76 @@ describe('LandingPage', () => {
     expect(saved.services).toHaveLength(1)
     expect(saved.services[0].id).toBe('imported-only')
   })
+
+  it('shows an issues filter pill when any service glance needs attention', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/live')) {
+        return {
+          ok: true,
+          json: async () => ({
+            services: {
+              'svc-ha': { status: 'healthy', text: 'Up' },
+              'svc-sonarr': { status: 'unavailable', text: 'Unavailable' },
+            },
+          }),
+        }
+      }
+      return { ok: true }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<LandingPage config={config} catalog={catalog} />)
+
+    const issuesButton = await screen.findByRole('button', { name: '1 issue' })
+    fireEvent.click(issuesButton)
+
+    expect(screen.getByRole('link', { name: /Sonarr/i })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /Router/i })).toBeNull()
+  })
+
+  it('toggles between local and remote URLs when a service has openUrl', () => {
+    const withRemote = resolveConfigForDisplay({
+      ...FIXTURE_CONFIG,
+      services: FIXTURE_CONFIG.services.map((service) =>
+        service.id === 'svc-sonarr'
+          ? { ...service, openUrl: 'https://sonarr.example.com' }
+          : service,
+      ),
+    })
+
+    render(<LandingPage config={withRemote} catalog={catalog} />)
+
+    const toggle = screen.getByRole('button', { name: 'Toggle local or remote URLs' })
+    expect(screen.getByRole('link', { name: /Sonarr/i })).toHaveAttribute(
+      'href',
+      'https://sonarr.example.com',
+    )
+
+    fireEvent.click(toggle)
+    expect(screen.getByRole('link', { name: /Sonarr/i })).toHaveAttribute(
+      'href',
+      'http://sonarr.lab.lan:8989',
+    )
+  })
+
+  it('allows undoing a service deletion', async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/live')) {
+        return { ok: true, json: async () => ({ services: {} }) }
+      }
+      return { ok: true }
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<LandingPage config={config} catalog={catalog} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Router' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+
+    await waitFor(() => expect(screen.queryByText('Router')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+
+    await waitFor(() => expect(screen.getByText('Router')).toBeTruthy())
+  })
 })

@@ -65,8 +65,8 @@ describe('GlanceEngine', () => {
     now = 1_000
     const response = await engine().aggregate(baseConfig)
 
-    expect(response.services['svc-kuma']).toEqual({ status: 'healthy', text: '1/2 up' })
-    expect(response.services['svc-broken']).toEqual({ status: 'unavailable', text: 'Unavailable' })
+    expect(response.services['svc-kuma']).toMatchObject({ status: 'healthy', text: '1/2 up' })
+    expect(response.services['svc-broken']).toMatchObject({ status: 'unavailable', text: 'Unavailable' })
   })
 
   it('coalesces repeated live requests within 30 seconds', async () => {
