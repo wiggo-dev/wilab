@@ -153,7 +153,7 @@ export function ServiceTile({
       onDragOver={onDragOver}
       onDragEnd={() => onDragEnd?.()}
       onDrop={onDrop}
-      className={`group relative flex min-w-0 flex-col items-center overflow-hidden rounded-2xl bg-white/8 p-2 ring-1 transition-[transform,box-shadow,opacity,background-color] duration-150 ${!editMode ? 'hover:bg-white/12' : ''} ${tileSize} ${tileRing} ${attentionTile} ${editMode ? 'cursor-grab active:cursor-grabbing' : ''} ${isDragging ? 'opacity-0' : ''} ${isDropTarget ? 'ring-2 ring-amber-300/80 shadow-[0_0_0_4px_rgba(251,191,36,0.15)]' : ''}`}
+      className={`group relative flex min-w-0 flex-col items-center overflow-hidden rounded-2xl bg-white/8 p-2 ring-1 ring-inset transition-[transform,box-shadow,opacity,background-color] duration-150 ${!editMode ? 'hover:bg-white/12' : ''} ${tileSize} ${tileRing} ${attentionTile} ${editMode ? 'cursor-grab active:cursor-grabbing' : ''} ${isDragging ? 'opacity-0' : ''} ${isDropTarget ? 'ring-2 ring-amber-300/80 shadow-[0_0_0_4px_rgba(251,191,36,0.15)]' : ''}`}
     >
       {onTogglePin && (
         <button

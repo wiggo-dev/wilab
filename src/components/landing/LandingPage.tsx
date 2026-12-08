@@ -614,7 +614,7 @@ export function LandingPage({ config: initialConfig, catalog }: LandingPageProps
         {showPinnedSection && (
           <section className="mb-5">
             <h2 className="mb-2 text-xs tracking-[0.25em] text-sky-200/70 uppercase">Pinned</h2>
-            <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            <div className="-mx-1 flex flex-nowrap gap-2 overflow-x-auto px-1 py-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:p-0">
               {pinned.map((service, index) => (
                 <div
                   key={service.id}
